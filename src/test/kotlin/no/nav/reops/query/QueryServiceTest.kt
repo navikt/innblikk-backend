@@ -15,6 +15,8 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
@@ -43,15 +45,20 @@ class QueryServiceTest {
         queryService = QueryService(queryRepository, graphRepository, changeService)
     }
 
-    @Test
-    fun `createQuery saves entity and returns dto`() {
+    @ParameterizedTest
+    @ValueSource(strings = [
+        "select 1",
+        "-- Eksempel på spørring\nWITH eksempel AS (SELECT 1 AS verdi) SELECT * FROM eksempel",
+        "  /* first\ncomment */\n-- second; comment\r\n /* third */SELECT 1",
+    ])
+    fun `createQuery saves entity and returns dto`(sql: String) {
         val graph = graph(id = 1L)
         val updatedAt = LocalDateTime.of(2025, 2, 3, 4, 5, 6)
         val savedEntity = QueryEntity(
             id = 10L,
             graph = graph,
             name = "query",
-            sqlText = "select 1",
+            sqlText = sql,
             updatedAt = updatedAt,
         )
 
@@ -71,12 +78,12 @@ class QueryServiceTest {
             )
         )
 
-        val result = queryService.createQuery(1L, CreateQueryRequest("query", "select 1"))
+        val result = queryService.createQuery(1L, CreateQueryRequest("query", sql))
 
         val captor = argumentCaptor<QueryEntity>()
         verify(queryRepository).save(captor.capture())
         assertThat(captor.firstValue.name).isEqualTo("query")
-        assertThat(captor.firstValue.sqlText).isEqualTo("select 1")
+        assertThat(captor.firstValue.sqlText).isEqualTo(sql)
         assertThat(captor.firstValue.graph).isEqualTo(graph)
         assertThat(captor.firstValue.ordering).isEqualTo(0)
 
@@ -85,7 +92,7 @@ class QueryServiceTest {
         assertThat(result.id).isEqualTo(10L)
         assertThat(result.graphId).isEqualTo(1L)
         assertThat(result.name).isEqualTo("query")
-        assertThat(result.sqlText).isEqualTo("select 1")
+        assertThat(result.sqlText).isEqualTo(sql)
         assertThat(result.updatedAt).isEqualTo(updatedAt)
         assertThat(result.changedByEmail).isEqualTo("test@nav.no")
         assertThat(result.changedByName).isEqualTo("Test User")
@@ -114,26 +121,29 @@ class QueryServiceTest {
             .hasMessage("Graph with name 'query' already exists in graph 1")
     }
 
-    @Test
-    fun `createQuery throws when sql is not select`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["update users set a=1", "-- SELECT\nupdate users set a=1", "/* SELECT */ DELETE FROM users", "/* unclosed\nSELECT 1"])
+    fun `createQuery throws when sql is not select`(sql: String) {
         assertThatThrownBy {
-            queryService.createQuery(1L, CreateQueryRequest("query", "update users set a=1"))
+            queryService.createQuery(1L, CreateQueryRequest("query", sql))
         }.isInstanceOf(IllegalArgumentException::class.java)
             .hasMessage("Only SELECT queries are allowed")
     }
 
-    @Test
-    fun `createQuery throws when sql contains multiple statements`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["select 1; drop table x", "/* comment */ select 1; drop table x"])
+    fun `createQuery throws when sql contains multiple statements`(sql: String) {
         assertThatThrownBy {
-            queryService.createQuery(1L, CreateQueryRequest("query", "select 1; drop table x"))
+            queryService.createQuery(1L, CreateQueryRequest("query", sql))
         }.isInstanceOf(IllegalArgumentException::class.java)
             .hasMessage("Only single-statement SELECT queries are allowed")
     }
 
-    @Test
-    fun `createQuery throws when sql is blank`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["", "/* comment */ -- SELECT 1"])
+    fun `createQuery throws when sql is blank`(sql: String) {
         assertThatThrownBy {
-            queryService.createQuery(1L, CreateQueryRequest("query", ""))
+            queryService.createQuery(1L, CreateQueryRequest("query", sql))
         }.isInstanceOf(IllegalArgumentException::class.java)
             .hasMessage("Query sqlText must not be blank")
     }
