@@ -100,20 +100,39 @@ class QueryService(
     }
 
     private fun validateSelectOnly(sqlText: String) {
-        val trimmed = sqlText.trim()
-        if (trimmed.isEmpty()) {
+        val statement = skipLeadingComments(sqlText)
+        if (statement.isEmpty()) {
             throw IllegalArgumentException("Query sqlText must not be blank")
         }
 
         // Disallow multiple statements; also blocks trivial injection like `select 1; drop table x`.
-        if (trimmed.contains(';')) {
+        if (statement.contains(';')) {
             throw IllegalArgumentException("Only single-statement SELECT queries are allowed")
         }
 
         // Allow-list: SELECT or CTEs starting with WITH.
-        if (!(trimmed.startsWith("select", ignoreCase = true) || trimmed.startsWith("with", ignoreCase = true))) {
+        if (!(statement.startsWith("select", ignoreCase = true) || statement.startsWith("with", ignoreCase = true))) {
             throw IllegalArgumentException("Only SELECT queries are allowed")
         }
+    }
+
+    private fun skipLeadingComments(sql: String): String {
+        var index = 0
+        while (index < sql.length) {
+            when {
+                sql[index].isWhitespace() -> index++
+                sql.startsWith("--", index) -> {
+                    while (index < sql.length && sql[index] != '\n' && sql[index] != '\r') index++
+                }
+                sql.startsWith("/*", index) -> {
+                    val end = sql.indexOf("*/", index + 2)
+                    if (end == -1) break
+                    index = end + 2
+                }
+                else -> break
+            }
+        }
+        return sql.substring(index)
     }
 
     private fun QueryEntity.toDto(): QueryDto {
