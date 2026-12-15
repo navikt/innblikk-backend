@@ -370,5 +370,73 @@ class DashboardServiceTest {
         }.isInstanceOf(IllegalArgumentException::class.java)
             .hasMessage("Dashboard with name 'dashboard' already exists in project 2")
     }
+
+    private val linkedFilter = DashboardFilter(
+        id = "enhet",
+        label = "Enhet",
+        kind = "variable",
+        type = "select",
+        options = listOf("mobile", "desktop"),
+        default = listOf("mobile"),
+        targets = listOf(DashboardFilterTarget(graphId = 3L, queryId = 4L, variable = "device")),
+    )
+
+    private fun stubUpdate(entity: DashboardEntity) {
+        whenever(dashboardRepository.findByIdAndProjectId(10L, 1L)).thenReturn(entity)
+        whenever(dashboardRepository.save(any<DashboardEntity>())).thenReturn(entity)
+        whenever(changeService.getChangeByEntityIdAndEntityType(10L, EntityType.DASHBOARD)).thenReturn(null)
+    }
+
+    @Test
+    fun `updateDashboard stores filters and returns them`() {
+        val entity = DashboardEntity(id = 10L, project = ProjectEntity(id = 1L, name = "project"), name = "same")
+        stubUpdate(entity)
+
+        val result = dashboardService.updateDashboard(
+            1L, 10L, UpdateDashboardRequest("same", null, filters = listOf(linkedFilter)),
+        )
+
+        assertThat(entity.filters).contains("\"variable\":\"device\"")
+        assertThat(result!!.filters).containsExactly(linkedFilter)
+    }
+
+    @Test
+    fun `updateDashboard keeps filters when omitted and clears them with empty list`() {
+        val entity = DashboardEntity(
+            id = 10L,
+            project = ProjectEntity(id = 1L, name = "project"),
+            name = "same",
+            filters = """[{"id":"a","label":"A","kind":"period"}]""",
+        )
+        stubUpdate(entity)
+
+        val kept = dashboardService.updateDashboard(1L, 10L, UpdateDashboardRequest("same", null))
+        assertThat(kept!!.filters).containsExactly(DashboardFilter(id = "a", label = "A", kind = "period"))
+
+        val cleared = dashboardService.updateDashboard(1L, 10L, UpdateDashboardRequest("same", null, filters = emptyList()))
+        assertThat(cleared!!.filters).isEmpty()
+    }
+
+    @Test
+    fun `updateDashboard rejects invalid filters`() {
+        val entity = DashboardEntity(id = 10L, project = ProjectEntity(id = 1L, name = "project"), name = "same")
+        whenever(dashboardRepository.findByIdAndProjectId(10L, 1L)).thenReturn(entity)
+
+        listOf(
+            linkedFilter.copy(kind = "unknown"),
+            linkedFilter.copy(type = "boolean"),
+            linkedFilter.copy(label = " "),
+            linkedFilter.copy(targets = listOf(DashboardFilterTarget(3L, 4L, "bad name"))),
+        ).forEach { filter ->
+            assertThatThrownBy {
+                dashboardService.updateDashboard(1L, 10L, UpdateDashboardRequest("same", null, filters = listOf(filter)))
+            }.isInstanceOf(IllegalArgumentException::class.java)
+        }
+        assertThatThrownBy {
+            dashboardService.updateDashboard(
+                1L, 10L, UpdateDashboardRequest("same", null, filters = listOf(linkedFilter, linkedFilter)),
+            )
+        }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("Dashboard filter ids must be unique")
+    }
 }
 

@@ -14,6 +14,8 @@ import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import no.nav.reops.graphcategory.GraphCategoryEntity
 import no.nav.reops.project.ProjectEntity
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import java.time.LocalDateTime
 
 @Entity
@@ -33,6 +35,8 @@ class DashboardEntity(
     @Column(name = "name", nullable = false) var name: String,
 
     @Column(name = "description") var description: String? = null,
+
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name = "filters", columnDefinition = "jsonb") var filters: String? = null,
 
     @Column(name = "updated_at", nullable = false) var updatedAt: LocalDateTime = LocalDateTime.now(),
 ) {

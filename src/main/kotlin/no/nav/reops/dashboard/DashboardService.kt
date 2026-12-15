@@ -6,6 +6,10 @@ import no.nav.reops.change.EntityType
 import no.nav.reops.project.ProjectRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
+
+private val filterMapper = jacksonObjectMapper()
 
 @Service
 class DashboardService(
@@ -62,6 +66,10 @@ class DashboardService(
 
         entity.name = request.name
         entity.description = request.description
+        request.filters?.let { filters ->
+            validateDashboardFilters(filters)
+            entity.filters = filterMapper.writeValueAsString(filters)
+        }
 
         val updated = dashboardRepository.save(entity)
         changeService.createChange(requireNotNull(updated.id), EntityType.DASHBOARD, ChangeType.UPDATED)
@@ -85,6 +93,7 @@ class DashboardService(
             name = name,
             description = description,
             updatedAt = updatedAt,
+            filters = filters?.let { filterMapper.readValue<List<DashboardFilter>>(it) },
             changedByEmail = latestChange?.changedByEmail,
             changedByName = latestChange?.changedByName,
             changedByNavIdent = latestChange?.changedByNavIdent,
