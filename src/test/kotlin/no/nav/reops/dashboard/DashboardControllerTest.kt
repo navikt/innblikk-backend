@@ -147,7 +147,7 @@ class DashboardControllerTest(
             label = "Enhet",
             kind = "variable",
             default = listOf("mobile"),
-            targets = listOf(DashboardFilterTarget(graphId = 3L, queryId = 4L, variable = "device")),
+            targets = listOf(DashboardFilterTarget(queryId = 4L, variable = "device")),
         )
         val dto = DashboardDto(
             id = 10L, projectId = 1L, name = "d", description = null, updatedAt = updatedAt, filters = listOf(filter),
@@ -159,7 +159,7 @@ class DashboardControllerTest(
         val result = mockMvc.put("$basePath/10") {
             contentType = MediaType.APPLICATION_JSON
             content = """{"name":"d","description":null,"filters":[{"id":"enhet","label":"Enhet","kind":"variable",
-                "default":["mobile"],"targets":[{"graphId":3,"queryId":4,"variable":"device"}]}]}"""
+                "default":["mobile"],"targets":[{"queryId":4,"variable":"device"}]}]}"""
         }.andReturn()
 
         assertThat(result.response.status).isEqualTo(200)

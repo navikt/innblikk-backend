@@ -13,9 +13,10 @@ data class DashboardFilter(
 )
 
 data class DashboardFilterTarget(
-    val graphId: Long,
     val queryId: Long,
     val variable: String,
+    /** Derived from the query on read; ignored on write. */
+    val graphId: Long? = null,
 )
 
 private val KINDS = setOf("website", "period", "url_path", "variable")
@@ -39,6 +40,9 @@ fun validateDashboardFilters(filters: List<DashboardFilter>) {
         require(filter.targets.size <= MAX_TARGETS) { "Too many targets for dashboard filter '${filter.id}'" }
         filter.targets.forEach { target ->
             require(VARIABLE.matches(target.variable)) { "Invalid variable name '${target.variable}'" }
+        }
+        require(filter.targets.map { it.queryId to it.variable }.toSet().size == filter.targets.size) {
+            "Duplicate target in dashboard filter '${filter.id}'"
         }
     }
 }
