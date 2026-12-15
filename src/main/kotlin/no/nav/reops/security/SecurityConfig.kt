@@ -65,7 +65,12 @@ class SecurityConfig(
         http.csrf { it.disable() }
             .addFilterBefore(localDevTokenAuthFilter, BearerTokenAuthenticationFilter::class.java)
             .authorizeHttpRequests { auth ->
-                auth.requestMatchers("/api/swagger-ui/**").permitAll()
+                // Must precede the /internal/** permitAll: exposes migration history, so it
+                // requires the same authentication as /api/**.
+                auth.requestMatchers("/internal/flyway", "/internal/flyway/**").access { authentication, context ->
+                    AuthorizationDecision(decideAccess(authentication.get(), context.request.requestURI))
+                }
+                    .requestMatchers("/api/swagger-ui/**").permitAll()
                     .requestMatchers("/api/openapi/**").permitAll()
                     .requestMatchers("/internal/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/stats").permitAll()
