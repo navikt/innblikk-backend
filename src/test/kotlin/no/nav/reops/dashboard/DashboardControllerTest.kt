@@ -141,6 +141,32 @@ class DashboardControllerTest(
     }
 
     @Test
+    fun `PUT passes filters through and returns them`() {
+        val filter = DashboardFilter(
+            id = "enhet",
+            label = "Enhet",
+            kind = "variable",
+            default = listOf("mobile"),
+            targets = listOf(DashboardFilterTarget(queryId = 4L, variable = "device")),
+        )
+        val dto = DashboardDto(
+            id = 10L, projectId = 1L, name = "d", description = null, updatedAt = updatedAt, filters = listOf(filter),
+        )
+        whenever(
+            dashboardService.updateDashboard(eq(1L), eq(10L), eq(UpdateDashboardRequest("d", null, filters = listOf(filter)))),
+        ).thenReturn(dto)
+
+        val result = mockMvc.put("$basePath/10") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"d","description":null,"filters":[{"id":"enhet","label":"Enhet","kind":"variable",
+                "default":["mobile"],"targets":[{"queryId":4,"variable":"device"}]}]}"""
+        }.andReturn()
+
+        assertThat(result.response.status).isEqualTo(200)
+        assertThat(result.response.contentAsString).contains("\"default\":[\"mobile\"]").contains("\"variable\":\"device\"")
+    }
+
+    @Test
     fun `PUT returns 404 when not found`() {
         whenever(dashboardService.updateDashboard(eq(1L), eq(999L), any())).thenReturn(null)
 

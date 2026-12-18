@@ -8,6 +8,7 @@ data class DashboardDto(
     val name: String,
     val description: String?,
     val updatedAt: LocalDateTime,
+    val filters: List<DashboardFilter>? = null,
     val changedByEmail: String? = null,
     val changedByName: String? = null,
     val changedByNavIdent: String? = null,
@@ -22,4 +23,6 @@ data class UpdateDashboardRequest(
     val name: String,
     val description: String?,
     val projectId: Long? = null,
+    /** Omitted or null leaves filters unchanged; an empty list clears them. */
+    val filters: List<DashboardFilter>? = null,
 )
