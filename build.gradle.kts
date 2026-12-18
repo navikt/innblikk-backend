@@ -76,6 +76,16 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
+tasks.register<Test>("updateSchemaSnapshot") {
+	group = "documentation"
+	description = "Regenerates docs/schema.md from the Flyway migrations."
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	classpath = sourceSets["test"].runtimeClasspath
+	filter { includeTestsMatching("no.nav.reops.schema.SchemaSnapshotTest") }
+	systemProperty("updateSchemaSnapshot", "true")
+	outputs.upToDateWhen { false }
+}
+
 tasks.named<Jar>("bootJar") {
 	archiveFileName.set("app.jar")
 }
